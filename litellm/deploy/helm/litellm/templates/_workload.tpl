@@ -186,13 +186,19 @@ spec:
           volumeMounts:
             - name: prometheus-multiproc
               mountPath: {{ include "litellm.gateway.prometheusMultiprocDir" . }}
-          readinessProbe:
-            tcpSocket: { port: metrics }
-            periodSeconds: 10
-          livenessProbe:
-            tcpSocket: { port: metrics }
-            periodSeconds: 15
-            failureThreshold: 6
+          {{- $defaultProbes := dict
+            "readinessProbe" (dict "tcpSocket" (dict "port" "metrics") "periodSeconds" 10)
+            "livenessProbe" (dict "tcpSocket" (dict "port" "metrics") "periodSeconds" 15 "failureThreshold" 6)
+          }}
+          {{- range $name, $probe := $defaultProbes }}
+          {{- if hasKey $.Values.gateway.metricsServer $name }}
+          {{- $probe = get $.Values.gateway.metricsServer $name }}
+          {{- end }}
+          {{- with $probe }}
+          {{ $name }}:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- end }}
           resources:
             {{- toYaml .Values.gateway.metricsServer.resources | nindent 12 }}
         {{- end }}

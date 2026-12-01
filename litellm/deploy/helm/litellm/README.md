@@ -45,6 +45,19 @@ With `monolith.enabled: true`:
 - the Ingress sends every path, built in or from `ingress.extraPaths`, to the monolith Service
 - the migrations Job renders exactly as in componentized mode
 
+## Metrics sidecar probes
+
+The metrics sidecar uses TCP readiness and liveness probes on the `metrics` port by default. Set `gateway.metricsServer.readinessProbe` or `gateway.metricsServer.livenessProbe` to a complete Kubernetes probe to replace the corresponding default. Set either to `null` or `{}` to omit that probe.
+
+Use these values in either deployment layout to keep the default liveness check and skip the readiness check on the running metrics container. A container that stops or restarts can still affect pod readiness.
+
+```yaml
+gateway:
+  metricsServer:
+    enabled: true
+    readinessProbe: null
+```
+
 ## Lens
 
 This chart does not deploy Lens. Deploy Lens from [its own chart](https://github.com/BerriAI/lens/tree/main/helm/lens), then set `lens.enabled: true`, `lens.url`, `lens.publicUrl`, `lens.gatewaySecret.name` and `lens.serviceTokenSecret.name`. The secret keys default to `gateway-secret` and `service-token`. Set `lens.service.name` when that Lens runs in this release's namespace and the chart ingress should route `/lens-ingest` to it. The old `lensWorker` values are no longer read, and enabling them fails the render

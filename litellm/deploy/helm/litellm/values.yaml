@@ -389,6 +389,9 @@ gateway:
   metricsServer:
     enabled: false
     port: 4001
+    # Leave probes unset for the default TCP checks. Set either to null or {} to omit it.
+    # readinessProbe: null
+    # livenessProbe: null
     resources:
       requests:
         cpu: 50m

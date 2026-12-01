@@ -4,6 +4,7 @@ templates:
   - gateway/deployment.yaml
   - gateway/service.yaml
   - gateway/service-metrics.yaml
+  - monolith/deployment.yaml
 values:
   - ./values/required.yaml
 tests:
@@ -87,12 +88,17 @@ tests:
               mountPath: /tmp/litellm_prometheus_multiproc
         template: gateway/deployment.yaml
       - equal:
-          path: spec.template.spec.containers[1].readinessProbe.tcpSocket.port
-          value: metrics
+          path: spec.template.spec.containers[1].readinessProbe
+          value:
+            tcpSocket: { port: metrics }
+            periodSeconds: 10
         template: gateway/deployment.yaml
       - equal:
-          path: spec.template.spec.containers[1].livenessProbe.tcpSocket.port
-          value: metrics
+          path: spec.template.spec.containers[1].livenessProbe
+          value:
+            tcpSocket: { port: metrics }
+            periodSeconds: 15
+            failureThreshold: 6
         template: gateway/deployment.yaml
       - equal:
           path: spec.template.spec.containers[1].resources.requests.cpu
@@ -135,6 +141,47 @@ tests:
             app.kubernetes.io/instance: RELEASE-NAME
             app.kubernetes.io/component: gateway
         template: gateway/service-metrics.yaml
+
+  - it: accepts null metrics readiness and a custom liveness probe in componentized mode
+    template: gateway/deployment.yaml
+    set:
+      gateway.metricsServer.enabled: true
+      gateway.metricsServer.readinessProbe: null
+      gateway.metricsServer.livenessProbe:
+        httpGet: { path: /metrics, port: metrics }
+        periodSeconds: 30
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[1].readinessProbe
+      - equal:
+          path: spec.template.spec.containers[1].livenessProbe
+          value:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 30
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /health/readiness
+
+  - it: accepts an empty metrics liveness probe and custom readiness in monolith mode
+    template: monolith/deployment.yaml
+    set:
+      monolith.enabled: true
+      gateway.metricsServer.enabled: true
+      gateway.metricsServer.readinessProbe:
+        tcpSocket: { port: metrics }
+        timeoutSeconds: 2
+      gateway.metricsServer.livenessProbe: {}
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[1].livenessProbe
+      - equal:
+          path: spec.template.spec.containers[1].readinessProbe
+          value:
+            tcpSocket: { port: metrics }
+            timeoutSeconds: 2
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /health/liveliness
 
   - it: rejects a metrics port equal to the gateway port
     template: gateway/deployment.yaml
